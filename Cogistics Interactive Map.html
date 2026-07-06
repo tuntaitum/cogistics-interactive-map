@@ -1,0 +1,192 @@
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans,sans-serif);background:transparent}
+#map-wrap{position:relative;width:100%;background:var(--color-background-secondary);border-radius:var(--border-radius-lg);overflow:hidden;border:0.5px solid var(--color-border-tertiary)}
+#map{width:100%;height:calc(100vh - 90px)}
+#controls{padding:12px 14px;border-top:0.5px solid var(--color-border-tertiary);background:var(--color-background-primary)}
+.ctrl-row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.layer-btn{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-primary);cursor:pointer;font-size:12px;color:var(--color-text-secondary);transition:all .15s}
+.layer-btn.active{border-color:transparent;color:#fff}
+.dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 14px;border-top:0.5px solid var(--color-border-tertiary)}
+.leg-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--color-text-secondary)}
+/* Hide the close button on always-open popups */
+.leaflet-popup-close-button{display:none !important}
+/* Small, unobtrusive permanent labels for non-affiliated layers */
+.small-label{
+  background:rgba(255,255,255,0.85);
+  border:none;
+  box-shadow:none;
+  padding:1px 4px;
+  font-size:9px;
+  line-height:1.2;
+  color:#333;
+  font-weight:500;
+  white-space:nowrap;
+}
+.small-label::before{display:none}
+</style>
+
+<h2 style="text-align:center;padding:12px;font-size:16px;">Interactive map of Cogistics Cold Storage locations & DC's of Interest</h2>
+<div id="map-wrap">
+  <div id="map"></div>
+  <div id="controls">
+    <div class="ctrl-row" id="layer-controls"></div>
+  </div>
+  <div class="legend" id="legend"></div>
+</div>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// LAYERS array: office is last so its marker renders on top (highest z-index).
+// The LEGEND_ORDER array below controls display order independently.
+const LAYERS = [
+  {
+    id:"affiliated", label:"Affiliated Cold Storages", color:"#ff0000", active:true,
+    points:[
+      {name:"Eastern Gateway - Chachoengsao", lat:13.5920311, lng:100.9413582, note:"Bang Pakong District, Chachoengsao 24180", placeholder:false},
+      {name:"City Center - Onnut", lat:13.7205221, lng:100.6665939, note:"Prawet, Bangkok 10250", placeholder:false},
+      {name:"Northern Gateway - Wang Noi", lat:14.1827479, lng:100.6418651, note:"Wang Noi District, Phra Nakhon Si Ayutthaya 13170", placeholder:false},
+      {name:"Southern Gateway - Mahachai", lat:13.6025081, lng:100.3650584, note:"Mueang Samut Sakhon District, Samut Sakhon 74000", placeholder:false},
+    ]
+  },
+  {
+    id:"seven", label:"7-Eleven DCs", color:"#BA7517", active:false,
+    points:[
+      {name:"7-Eleven DC — Bang Bua Thong", lat:13.9752161, lng:100.3930607, note:"", placeholder:false},
+      {name:"7-Eleven DC — Mahachai", lat:13.5074061, lng:100.143315, note:"", placeholder:false},
+      {name:"7-Eleven DC — Chonburi", lat:12.9804818, lng:100.9861796, note:"Regional DC for consumer products and temperature-controlled products, Eastern region.", placeholder:false},
+      {name:"7-Eleven DC — Suvarnabhumi", lat:13.7211404, lng:100.8252939, note:"Main DC serving Bangkok metro. Lat Krabang Industrial Estate area.", placeholder:false}
+    ]
+  },
+  {
+    id:"other_dc", label:"Other Convenience Store DCs", color:"#7F77DD", active:false,
+    points:[
+      {name: "Big C DC - Thunyaburi", lat:14.0608137, lng:100.74379,
+      },
+      {name: "Big C Supercenter DC - Wang Noi", lat:14.2133693, lng:100.6684048
+      },
+      {name: "Big C DC - Chachoengsao", lat:13.6919147, lng:100.9012679
+      },
+      {name:"CJ Express DC - Chachoengsao", lat:13.5656273, lng:100.9633899
+      },
+      {name:"CJ Express DC - Ratchaburi", lat:13.6783863, lng:99.8678285
+      },
+      {name:"Villa Merket DC - Lat Krabang", lat:13.7079266, lng:100.8241383
+      },
+      {name:"Gourmet Market DC - Min Buri", lat:13.7934185, lng:100.7487622
+      }
+    ]
+  },
+  // Office is LAST in this array so Leaflet renders it on top of all other markers
+  {
+    id:"office", label:"Cogistics Office", color:"#185FA5", active:true,
+    points:[
+      {name:"Cogistics Co., Ltd. Head Office", lat:13.7204853, lng:100.6999299, note:"H-Cape, 2/15 Sukhaphiban 2 Rd, Khwaeng Prawet, Prawet, Bangkok 10250", placeholder:false}
+    ]
+  },
+];
+
+// Controls the display order for legend + toggle buttons, independently of LAYERS array order.
+const DISPLAY_ORDER = ["office", "affiliated", "seven", "other_dc"];
+
+// Only this layer gets always-open popups with full detail. Everything else gets a small permanent label.
+const POPUP_LAYER_ID = "affiliated";
+
+const map = L.map("map",{zoomControl:true}).setView([13.67,100.7],8.5);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+  attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  maxZoom:15
+}).addTo(map);
+
+// Build a lookup map for easy access by id
+const layerById = {};
+LAYERS.forEach(l => { layerById[l.id] = l; });
+
+const layerGroups={};
+const layerMarkers={}; // id -> array of markers, so we can force-reopen popups on toggle
+
+function makeIcon(color,isPlaceholder){
+  const border=isPlaceholder?"stroke:#fff;stroke-width:1.5;stroke-dasharray:3,2":"stroke:#fff;stroke-width:1.5";
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="28" height="36" viewBox="0 0 28 36">
+    <path d="M14 2C7.4 2 2 7.4 2 14c0 9 12 20 12 20s12-11 12-20C26 7.4 20.6 2 14 2z" fill="${color}" ${border}/>
+    <circle cx="14" cy="14" r="5" fill="#fff" opacity="0.9"/>
+    ${isPlaceholder?`<text x="14" y="19" text-anchor="middle" font-size="9" fill="${color}" font-weight="700">?</text>`:`<circle cx="14" cy="14" r="2.5" fill="${color}"/>`}
+  </svg>`;
+  return L.divIcon({html:svg,className:"",iconSize:[28,36],iconAnchor:[14,36],popupAnchor:[0,-36]});
+}
+
+// Add markers to the map (in LAYERS order, so office is on top)
+LAYERS.forEach(layer=>{
+  const group=L.layerGroup();
+  const markers=[];
+  const isPopupLayer = layer.id === POPUP_LAYER_ID;
+
+  layer.points.forEach(pt=>{
+    const marker=L.marker([pt.lat,pt.lng],{icon:makeIcon(layer.color,pt.placeholder)});
+
+    if(isPopupLayer){
+      // Full detail, always-open popup for the affiliated cold storage layer
+      marker.bindPopup(`
+        <div style="min-width:200px;font-family:sans-serif">
+          <div style="font-weight:500;font-size:12px;margin-bottom:4px;color:#111">${pt.name}</div>
+          <div style="font-size:10px;color:#555;line-height:1.5">${pt.note}</div>
+          ${pt.placeholder?`<div style="margin-top:6px;font-size:11px;padding:3px 7px;background:#FFF3CD;border-radius:4px;color:#856404">📍 Placeholder — update coordinates & name</div>`:""}
+        </div>
+      `,{maxWidth:260, closeButton:false, autoClose:false, closeOnClick:false, closeOnEscapeKey:false});
+    } else {
+      // Small, non-intrusive permanent label for every other layer — just the name, no popup
+      marker.bindTooltip(pt.name,{
+        permanent:true,
+        direction:"right",
+        offset:[6,0],
+        className:"small-label"
+      });
+    }
+
+    marker.on("click",()=>{
+      infoBar.textContent=`${pt.name} · ${layer.label}${pt.placeholder?" (placeholder)":""}`;
+    });
+    group.addLayer(marker);
+    markers.push(marker);
+  });
+  layerGroups[layer.id]=group;
+  layerMarkers[layer.id]=markers;
+  if(layer.active) group.addTo(map);
+});
+
+// Open all popups now that markers are on the map (only applies to the popup layer;
+// tooltips on other layers are "permanent" and show automatically once on the map)
+function openAllPopupsForLayer(id){
+  if(id !== POPUP_LAYER_ID) return;
+  layerMarkers[id].forEach(m=>m.openPopup());
+}
+Object.keys(layerGroups).forEach(id=>{
+  if(layerById[id].active) openAllPopupsForLayer(id);
+});
+
+// Build controls and legend using DISPLAY_ORDER (not LAYERS order)
+const ctrlContainer = document.getElementById("layer-controls");
+
+DISPLAY_ORDER.forEach(id => {
+  const layer = layerById[id];
+  if (!layer) return;
+
+  const btn = document.createElement("button");
+  btn.className = "layer-btn" + (layer.active ? " active" : "");
+  btn.style.background = layer.active ? layer.color : "";
+  btn.innerHTML = `<span class="dot" style="background:${layer.color}"></span>${layer.label} <span style="opacity:0.7;font-size:11px">(${layer.points.length})</span>`;
+  btn.addEventListener("click", () => {
+    layer.active = !layer.active;
+    if (layer.active) {
+      layerGroups[layer.id].addTo(map);
+      btn.classList.add("active"); btn.style.background = layer.color;
+      // Force popups back open once the markers are re-attached to the map (popup layer only)
+      setTimeout(()=>openAllPopupsForLayer(layer.id), 0);
+    }
+    else { map.removeLayer(layerGroups[layer.id]); btn.classList.remove("active"); btn.style.background = ""; }
+  });
+  ctrlContainer.appendChild(btn);
+});
+</script>
