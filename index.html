@@ -111,6 +111,12 @@ const LAYERS = [
       }
     ]
   },
+  {
+    id:"huasenghong", label:"Hua Seng Hong", color:"#118215", active:true,
+    points:[
+      {name:"Hua Seng Hong Great Foods Plus", lat:13.697775, lng:100.2831847}
+    ]
+  },
   // Office is LAST in this array so Leaflet renders it on top of all other markers
   {
     id:"office", label:"Cogistics Office", color:"#185FA5", active:true,
@@ -121,7 +127,7 @@ const LAYERS = [
 ];
 
 // Controls the display order for legend + toggle buttons, independently of LAYERS array order.
-const DISPLAY_ORDER = ["office", "affiliated", "seven", "other_dc"];
+const DISPLAY_ORDER = ["office", "affiliated", "seven", "other_dc", "huasenghong"];
 
 // Only this layer gets always-open popups with full detail. Everything else gets a small permanent label.
 const POPUP_LAYER_ID = "affiliated";
