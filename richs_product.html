@@ -31,7 +31,7 @@ table{width:100%;border-collapse:collapse;font-size:.84rem}td,th{text-align:left
 <main>
 <nav id="days" aria-label="Weekday layers"></nav>
 <div class="controls">
-<label>Map shading <select id="metric"><option value="frequency">Weekday frequency</option><option value="accounts">Accounts served · example week</option><option value="cases">Cases shipped · example week</option></select></label>
+<label>Map shading <select id="metric"><option value="frequency">Weekday frequency</option><option value="accounts">Accounts served · example week</option><option value="cases">Cartons shipped · example week</option></select></label>
 <label><input type="checkbox" id="office" checked> Cogistics Office</label>
 <label><input type="checkbox" id="storage" checked> Affiliated Cold Storages</label>
 </div>
@@ -131,17 +131,17 @@ function render(){
     ? `Share of ${occurrences} ${names[day]}s with a shipment · July–September 2026`
     : 'Province totals from the selected day in the example week.';
   $('example-title').textContent=`Example day · ${Number(date.slice(-2))} August 2026`;
-  $('metrics').replaceChildren(...[['Provinces',provinceCount],['Accounts',accounts],['Cases',cases]].map(([label,value])=>{
+  $('metrics').replaceChildren(...[['Provinces',provinceCount],['Accounts',accounts],['Cartons',cases]].map(([label,value])=>{
     const item=el('div');item.append(el('dt',label),el('dd',format(value)));return item;
   }));
-  $('unmapped').textContent=unmapped?`${format(unmapped)} cases have a zone and an unknown province.`:'';
+  $('unmapped').textContent=unmapped?`${format(unmapped)} cartons have a zone and an unknown province.`:'';
   const zoneRows=data.zoneRows.filter(row=>row[0]===date).sort((a,b)=>b[5]-a[5]);
   const zones=$('zones');
   zones.replaceChildren();
   if(zoneCount){
     const table=el('table');
     const heading=table.createTHead().insertRow();
-    heading.append(el('th','Zone'),el('th','Cases'));
+    heading.append(el('th','Zone'),el('th','Cartons'));
     const body=table.createTBody();
     zoneRows.forEach(row=>{const item=body.insertRow();item.append(el('td',row[2]),el('td',format(row[5])));});
     zones.append(table);
@@ -171,7 +171,7 @@ function render(){
     const active=data.frequency[selected][day];
     details.append(el('h3',`${mapShapes.get(selected).en} · ${selected}`),
       el('p',`${active} of ${occurrences} ${names[day]}s active (${format(active/occurrences*100)}%).`),
-      el('p',row?`Example day: ${format(row[4])} accounts · ${format(row[5])} cases · ${row[6]}`:'No shipments to this province on the example day.'));
+      el('p',row?`Example day: ${format(row[4])} accounts · ${format(row[5])} cartons · ${row[6]}`:'No shipments to this province on the example day.'));
   }else details.append(el('p','Select a province for its weekday frequency and example-day deliveries.'));
 }
 function setView(){
